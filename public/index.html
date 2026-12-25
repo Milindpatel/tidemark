@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tidemark</title>
+    <style>
+      :root {
+        --bg: #0b1418;
+        --panel: #101d22;
+        --line: #1d3138;
+        --ink: #d8e6e3;
+        --muted: #7d9894;
+        --accent: #5fd3b8;
+        --warn: #f2b84b;
+        --bad: #ff6b5e;
+        --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+        --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 14px/1.45 var(--sans);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        padding: 14px 24px;
+        border-bottom: 1px solid var(--line);
+        position: sticky;
+        top: 0;
+        background: rgba(11, 20, 24, 0.94);
+        backdrop-filter: blur(6px);
+        z-index: 5;
+      }
+      .brand {
+        font: 600 18px var(--mono);
+        letter-spacing: 0.04em;
+        color: var(--accent);
+        white-space: nowrap;
+      }
+      .brand span {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .stats {
+        display: flex;
+        gap: 22px;
+        flex-wrap: wrap;
+        flex: 1;
+      }
+      .stat {
+        display: flex;
+        flex-direction: column;
+      }
+      .stat b {
+        font: 600 15px var(--mono);
+      }
+      .stat small {
+        color: var(--muted);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      select,
+      button,
+      textarea {
+        background: var(--panel);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font: 13px var(--mono);
+        padding: 6px 10px;
+      }
+      button {
+        cursor: pointer;
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      button:hover {
+        background: rgba(95, 211, 184, 0.08);
+      }
+      main {
+        padding: 20px 24px 60px;
+        display: grid;
+        gap: 18px;
+        grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px 16px 10px;
+        min-width: 0;
+      }
+      .panel.wide {
+        grid-column: 1 / -1;
+      }
+      .panel h2 {
+        margin: 0 0 2px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .panel code {
+        display: block;
+        color: var(--muted);
+        font: 11px var(--mono);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 8px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: 210px;
+        overflow: visible;
+      }
+      .axis text {
+        fill: var(--muted);
+        font: 10px var(--mono);
+      }
+      .axis line {
+        stroke: var(--line);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font: 11px var(--mono);
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 3px;
+        border-radius: 2px;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+      .tip {
+        position: fixed;
+        pointer-events: none;
+        background: #06100f;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 9px;
+        font: 11px var(--mono);
+        display: none;
+        z-index: 10;
+        max-width: 420px;
+      }
+      .tip div {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .empty,
+      .err {
+        color: var(--muted);
+        font: 12px var(--mono);
+        padding: 70px 0;
+        text-align: center;
+      }
+      .err {
+        color: var(--bad);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font: 12px var(--mono);
+      }
+      td,
+      th {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .pill {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 99px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .firing {
+        background: rgba(255, 107, 94, 0.15);
+        color: var(--bad);
+      }
+      .pending {
+        background: rgba(242, 184, 75, 0.15);
+        color: var(--warn);
+      }
+      .resolved,
+      .inactive {
+        background: rgba(125, 152, 148, 0.12);
+        color: var(--muted);
+      }
+      .ok {
+        color: var(--accent);
+      }
+      .explore {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        margin: 8px 0 10px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 40px;
+        resize: vertical;
+      }
+      .meta {
+        color: var(--muted);
+        font: 11px var(--mono);
+        margin-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">tidemark <span>/ tsdb</span></div>
+      <div class="stats" id="stats"></div>
+      <select id="range" aria-label="time range">
+        <option value="900">last 15m</option>
+        <option value="3600" selected>last 1h</option>
+        <option value="21600">last 6h</option>
+        <option value="86400">last 24h</option>
+      </select>
+    </header>
+    <main id="grid">
+      <section class="panel wide">
+        <h2>Alerts</h2>
+        <div id="alerts"></div>
+      </section>
+      <section class="panel wide">
+        <h2>Query explorer</h2>
+        <div class="explore">
+          <textarea id="q" spellcheck="false">
+sum by (service) (rate(http_requests_total{code=~"5.."}[2m]))</textarea>
+          <button id="run">Run ⏎</button>
+        </div>
+        <div id="explore-out"></div>
+      </section>
+    </main>
+    <div class="tip" id="tip"></div>
+    <script>
+      const PANELS = [
+        { title: 'Requests / s by service', q: 'sum by (service) (rate(http_requests_total[1m]))', unit: '' },
+        {
+          title: 'Error ratio — top 5 instances',
+          q: 'topk(5, sum by (instance) (rate(http_requests_total{code=~"5.."}[2m])) / sum by (instance) (rate(http_requests_total[2m])))',
+          unit: '%',
+        },
+        {
+          title: 'p99 latency by service',
+          q: 'histogram_quantile(0.99, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m])))',
+          unit: 's',
+        },
+        {
+          title: 'CPU utilisation (avg by service)',
+          q: 'avg by (service) (process_cpu_utilization)',
+          unit: '%',
+        },
+        {
+          title: 'Ingest rate (self-scraped)',
+          q: 'sum(rate(tidemark_samples_ingested_total[1m]))',
+          unit: '/s',
+        },
+        { title: 'Head chunks awaiting flush (self-scraped)', q: 'sum(tidemark_head_chunks)', unit: '' },
+      ];
+      const COLORS = ['#5fd3b8', '#f2b84b', '#7aa7ff', '#ff6b5e', '#c792ea', '#9be564', '#ffcb8e', '#64d2ff'];
+      const $ = (s) => document.querySelector(s);
+      const tip = $('#tip');
+      const esc = (s) =>
+        String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+      function fmt(v, unit) {
+        if (!Number.isFinite(v)) return String(v);
+        if (unit === '%') return (v * 100).toFixed(Math.abs(v) < 0.1 ? 2 : 1) + '%';
+        const a = Math.abs(v);
+        const s =
+          a >= 1e6
+            ? (v / 1e6).toFixed(1) + 'M'
+            : a >= 1e3
+              ? (v / 1e3).toFixed(1) + 'k'
+              : a >= 10
+                ? v.toFixed(0)
+                : a >= 1
+                  ? v.toFixed(2)
+                  : v.toPrecision(2);
+        return unit === 's' ? s + 's' : unit === '/s' ? s + '/s' : s;
+      }
+      function niceTicks(min, max, n = 4) {
+        if (min === max) {
+          max = min + 1;
+          min = Math.min(0, min);
+        }
+        const raw = (max - min) / n,
+          mag = 10 ** Math.floor(Math.log10(raw));
+        const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+        const ticks = [];
+        // Start at or below min and keep going until a tick covers max, so lines never leave the plot.
+        let t = Math.floor(min / step) * step;
+        ticks.push(+t.toFixed(12));
+        while (t < max - step * 1e-9) {
+          t += step;
+          ticks.push(+t.toFixed(12));
+        }
+        return ticks;
+      }
+      const label = (m) => {
+        const { __name__, ...rest } = m;
+        const parts = Object.entries(rest).map(([k, v]) => `${k}="${v}"`);
+        return (__name__ || '') + (parts.length ? `{${parts.join(', ')}}` : '') || '{}';
+      };
+
+      async function api(path, params) {
+        const res = await fetch(path + (params ? '?' + new URLSearchParams(params) : ''));
+        const body = await res.json();
+        if (body.status !== 'success') throw new Error(body.error || res.statusText);
+        return body;
+      }
+
+      function chart(el, result, unit, start, end) {
+        if (!result.length) {
+          el.innerHTML = '<div class="empty">no data in range — run the load generator</div>';
+          return;
+        }
+        const W = el.clientWidth || 600,
+          H = 210,
+          L = 52,
+          R = 8,
+          T = 8,
+          B = 20;
+        const series = result.slice(0, 12).map((s, i) => ({
+          name: label(s.metric),
+          color: COLORS[i % COLORS.length],
+          pts: s.values.map(([t, v]) => [t * 1000, Number(v)]).filter(([, v]) => Number.isFinite(v)),
+        }));
+        const vals = series.flatMap((s) => s.pts.map((p) => p[1]));
+        const ticks = niceTicks(Math.min(0, ...vals), Math.max(...vals));
+        const y0 = ticks[0],
+          y1 = ticks[ticks.length - 1];
+        const x = (t) => L + ((t - start) / (end - start)) * (W - L - R);
+        const y = (v) => T + (1 - (v - y0) / (y1 - y0 || 1)) * (H - T - B);
+        let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><g class="axis">`;
+        for (const t of ticks)
+          svg += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 6}" y="${y(t) + 3}" text-anchor="end">${fmt(t, unit)}</text>`;
+        const span = end - start,
+          xt = 5;
+        for (let i = 0; i <= xt; i++) {
+          const t = start + (span * i) / xt,
+            d = new Date(t);
+          const txt =
+            span > 86400e3 / 2
+              ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          svg += `<text x="${x(t)}" y="${H - 4}" text-anchor="${i === 0 ? 'start' : i === xt ? 'end' : 'middle'}">${txt}</text>`;
+        }
+        svg += '</g>';
+        for (const s of series) {
+          // break the line where samples are missing (gap > 2 steps)
+          let d = '',
+            prev = null;
+          for (const [t, v] of s.pts) {
+            d +=
+              (prev === null || t - prev > 2.5 * stepOf(start, end) ? 'M' : 'L') +
+              x(t).toFixed(1) +
+              ' ' +
+              y(v).toFixed(1);
+            prev = t;
+          }
+          svg += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
+        }
+        svg += `<line class="cross" y1="${T}" y2="${H - B}" stroke="#3b5a60" stroke-dasharray="3 3" visibility="hidden"/></svg>`;
+        el.innerHTML =
+          svg +
+          `<div class="legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>`;
+        const svgEl = el.querySelector('svg'),
+          cross = el.querySelector('.cross');
+        svgEl.onmousemove = (ev) => {
+          const r = svgEl.getBoundingClientRect();
+          const px = ((ev.clientX - r.left) / r.width) * W;
+          const t = start + ((px - L) / (W - L - R)) * (end - start);
+          const rows = series
+            .map((s) => {
+              let best = null;
+              for (const p of s.pts) if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+              return best ? { s, p: best } : null;
+            })
+            .filter(Boolean)
+            .sort((a, b) => b.p[1] - a.p[1]);
+          if (!rows.length) return;
+          cross.setAttribute('x1', x(rows[0].p[0]));
+          cross.setAttribute('x2', x(rows[0].p[0]));
+          cross.setAttribute('visibility', 'visible');
+          tip.style.display = 'block';
+          tip.style.left = Math.min(ev.clientX + 14, innerWidth - 430) + 'px';
+          tip.style.top = ev.clientY + 14 + 'px';
+          tip.innerHTML =
+            `<div style="color:var(--muted)">${new Date(rows[0].p[0]).toLocaleTimeString()}</div>` +
+            rows
+              .map(
+                ({ s, p }) =>
+                  `<div><span style="color:${s.color}">●</span> ${fmt(p[1], unit)} &nbsp;${esc(s.name)}</div>`,
+              )
+              .join('');
+        };
+        svgEl.onmouseleave = () => {
+          tip.style.display = 'none';
+          cross.setAttribute('visibility', 'hidden');
+        };
+      }
+
+      const stepOf = (start, end) => Math.max(5000, Math.round((end - start) / 240 / 5000) * 5000);
+      function window_() {
+        const secs = Number($('#range').value),
+          end = Date.now();
+        return { start: end - secs * 1000, end, step: stepOf(end - secs * 1000, end) };
+      }
+
+      async function renderPanel(p) {
+        const { start, end, step } = window_();
+        try {
+          const body = await api('/api/v1/query_range', {
+            query: p.q,
+            start: start / 1000,
+            end: end / 1000,
+            step: step / 1000,
+          });
+          chart(p.el, body.data.result, p.unit, start, end);
+        } catch (e) {
+          p.el.innerHTML = `<div class="err">${esc(e.message)}</div>`;
+        }
+      }
+
+      async function renderStats() {
+        try {
+          const s = (await api('/api/v1/status/tsdb')).data;
+          const items = [
+            ['series', s.headSeries.toLocaleString()],
+            ['head samples', s.headSamples.toLocaleString()],
+            ['head bytes/sample', s.bytesPerSample.toFixed(2)],
+            ['stored chunks', s.store.chunks.toLocaleString()],
+            ['stored', (s.store.bytes / 1024 / 1024).toFixed(2) + ' MiB'],
+            ['wal segment', s.walSegment],
+          ];
+          $('#stats').innerHTML = items
+            .map(([k, v]) => `<div class="stat"><b>${esc(v)}</b><small>${k}</small></div>`)
+            .join('');
+        } catch {}
+      }
+
+      async function renderAlerts() {
+        try {
+          const [alerts, rules] = await Promise.all([api('/api/v1/alerts'), api('/api/v1/rules')]);
+          const list = alerts.data.alerts;
+          const ruleRows = rules.data.groups.flatMap((g) => g.rules.map((r) => ({ g: g.name, ...r })));
+          $('#alerts').innerHTML =
+            (list.length
+              ? `<table><tr><th>state</th><th>alert</th><th>labels</th><th>summary</th><th>since</th></tr>${list
+                  .map(
+                    (a) =>
+                      `<tr><td><span class="pill ${a.state}">${a.state}</span></td><td>${esc(a.labels.alertname)}</td><td>${esc(label(Object.fromEntries(Object.entries(a.labels).filter(([k]) => k !== 'alertname'))))}</td><td>${esc(a.annotations.summary || '')}</td><td>${new Date(a.activeAt).toLocaleTimeString()}</td></tr>`,
+                  )
+                  .join('')}</table>`
+              : '<div class="meta">no active alerts</div>') +
+            `<table style="margin-top:10px"><tr><th>rule</th><th>state</th><th>health</th><th>expr</th></tr>${ruleRows
+              .map(
+                (r) =>
+                  `<tr><td>${esc(r.g)}/${esc(r.name)}</td><td><span class="pill ${r.state}">${r.state}</span></td><td class="${r.health === 'ok' ? 'ok' : 'err'}" style="padding:6px 8px;text-align:left">${r.health}${r.lastError ? ': ' + esc(r.lastError) : ''}</td><td style="color:var(--muted)">${esc(r.query)}</td></tr>`,
+              )
+              .join('')}</table>`;
+        } catch (e) {
+          $('#alerts').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+        }
+      }
+
+      async function runExplore() {
+        const out = $('#explore-out');
+        const { start, end, step } = window_();
+        out.innerHTML = '<div class="meta">running…</div>';
+        try {
+          const body = await api('/api/v1/query_range', {
+            query: $('#q').value,
+            start: start / 1000,
+            end: end / 1000,
+            step: step / 1000,
+          });
+          out.innerHTML = '<div></div><div class="meta"></div>';
+          chart(out.firstChild, body.data.result, '', start, end);
+          const st = body.stats;
+          out.lastChild.textContent = `${body.data.result.length} series · ${st.steps} steps · ${st.samplesLoaded.toLocaleString()} samples loaded · ${st.durationMs.toFixed(1)} ms`;
+        } catch (e) {
+          out.innerHTML = `<div class="err" style="padding:20px 0">${esc(e.message)}</div>`;
+        }
+      }
+
+      const grid = $('#grid');
+      for (const p of PANELS) {
+        const sec = document.createElement('section');
+        sec.className = 'panel';
+        sec.innerHTML = `<h2>${esc(p.title)}</h2><code title="${esc(p.q)}">${esc(p.q)}</code><div></div>`;
+        grid.insertBefore(sec, grid.children[grid.children.length - 1]);
+        p.el = sec.lastChild;
+      }
+      const refresh = () => {
+        renderStats();
+        renderAlerts();
+        PANELS.forEach(renderPanel);
+      };
+      $('#range').onchange = () => {
+        refresh();
+        runExplore();
+      };
+      $('#run').onclick = runExplore;
+      $('#q').onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          runExplore();
+        }
+      };
+      refresh();
+      runExplore();
+      setInterval(refresh, 10000);
+    </script>
+  </body>
+</html>

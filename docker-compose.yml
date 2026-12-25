@@ -1,0 +1,62 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tidemark
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d tidemark']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  tidemark:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env.example
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/tidemark
+      EMBEDDED_COMPACTOR: 'false' # the dedicated worker below handles compaction
+    ports:
+      - '9464:9464'
+    volumes:
+      - waldata:/app/data
+
+  worker:
+    build: .
+    command: ['node', 'dist/worker/main.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env.example
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/tidemark
+    deploy:
+      replicas: 2 # safe: series are claimed with FOR UPDATE SKIP LOCKED
+
+  loadgen:
+    build: .
+    command:
+      [
+        'node',
+        'dist/demo/loadgen.js',
+        '--url',
+        'http://tidemark:9464',
+        '--backfill',
+        '2h',
+        '--interval',
+        '5s',
+      ]
+    depends_on:
+      - tidemark
+
+volumes:
+  pgdata:
+  waldata:

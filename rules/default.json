@@ -1,0 +1,48 @@
+{
+  "groups": [
+    {
+      "name": "demo-slo",
+      "interval": "15s",
+      "rules": [
+        {
+          "alert": "HighErrorRatio",
+          "expr": "sum by (service, instance) (rate(http_requests_total{code=~\"5..\"}[2m])) / sum by (service, instance) (rate(http_requests_total[2m])) > 0.05",
+          "for": "1m",
+          "labels": { "severity": "page" },
+          "annotations": {
+            "summary": "{{ $labels.instance }} is failing {{ $value | humanizePercentage }} of requests"
+          }
+        },
+        {
+          "alert": "SlowRequestsP99",
+          "expr": "histogram_quantile(0.99, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m]))) > 1",
+          "for": "2m",
+          "labels": { "severity": "ticket" },
+          "annotations": {
+            "summary": "p99 latency of {{ $labels.service }} is {{ $value | printf \"%.2f\" }}s"
+          }
+        },
+        {
+          "alert": "InstanceDown",
+          "expr": "up == 0",
+          "for": "1m",
+          "labels": { "severity": "page" },
+          "annotations": { "summary": "{{ $labels.instance }} is down" }
+        }
+      ]
+    },
+    {
+      "name": "tidemark-self",
+      "interval": "30s",
+      "rules": [
+        {
+          "alert": "SamplesRejected",
+          "expr": "sum(rate(tidemark_samples_rejected_total[5m])) > 1",
+          "for": "5m",
+          "labels": { "severity": "ticket" },
+          "annotations": { "summary": "tidemark is rejecting {{ $value | printf \"%.1f\" }} samples/s" }
+        }
+      ]
+    }
+  ]
+}
